@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TAPCREDIT - Recovery + Payment System</title>
+
+<style>
+:root {
+    --primary:#1a252f;
+    --secondary:#e74c3c;
+    --success:#27ae60;
+    --info:#2980b9;
+    --warning:#f39c12;
+    --dark:#2c3e50;
+    --light:#ecf0f1;
+}
+
+body{font-family: Arial, sans-serif;background:#f4f6f9;margin:0;padding:0}
+
+/* LOGIN SCREEN */
+#login-screen{
+    display:flex;justify-content:center;align-items:center;height:100vh;
+    background:linear-gradient(135deg,var(--primary),var(--dark));
+}
+.login-box{background:#fff;padding:25px;border-radius:8px;width:350px;text-align:center;box-shadow:0 4px 15px rgba(0,0,0,0.2);}
+.login-box input { width:100%; padding:10px; margin-bottom:10px; box-sizing:border-box; border:1px solid #ccc; border-radius:4px; }
+
+/* DASHBOARD */
+#dashboard{display:none;padding:20px}
+header{background:var(--primary);color:#fff;padding:15px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;}
+.logout-btn { background:var(--secondary); color:#fff; border:none; padding:8px 15px; border-radius:4px; cursor:pointer; font-weight:bold; }
+
+/* LAYOUT */
+.container{display:grid;grid-template-columns:1fr 3fr;gap:15px;margin-top:15px;}
+.full-width{grid-template-columns:1fr !important;}
+
+/* CARD */
+.card{background:#fff;padding:15px;border-radius:8px;box-shadow:0 2px 5px rgba(0,0,0,0.05);}
+.card h3 { margin-top:0; border-bottom:2px solid var(--light); padding-bottom:10px; color:var(--primary); }
+
+/* CONTROLS (SEARCH & FILTER) */
+.controls-row { display:flex; gap:10px; margin-bottom:15px; }
+.controls-row input, .controls-row select { padding:10px; border:1px solid #ccc; border-radius:4px; }
+.search-input { flex:2; }
+.filter-select { flex:1; }
+
+/* FORM INPUTS */
+.form-group { margin-bottom: 12px; }
+.form-group label { display:block; margin-bottom:4px; font-weight:bold; font-size:13px; color:#555; }
+.form-group input, .form-group textarea, .form-group select { width:100%; padding:8px; border:1px solid #ccc; border-radius:4px; box-sizing:border-box; }
+
+/* TABLE */
+.table-responsive { overflow-x:auto; }
+table{width:100%;border-collapse:collapse}
+th,td{padding:12px;border-bottom:1px solid #ddd; text-align:left; vertical-align:middle; font-size:14px;}
+th { background-color: var(--light); color: var(--dark); }
+tr:hover { background-color: #f9f9f9; }
+
+/* BUTTONS */
+.btn{padding:10px;background:var(--success);color:#fff;border:none;cursor:pointer;width:100%;border-radius:4px;font-weight:bold;}
+.btn:hover { opacity:0.9; }
+.pay-btn{background:var(--info);margin-top:5px}
+.view-btn { background:var(--info); color:#fff; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; }
+.delete-btn { background:var(--secondary); color:#fff; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; }
+
+/* MODAL */
+.modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:#00000080;z-index:1000;}
+.modal-content{background:#fff;margin:5% auto;padding:20px;width:90%;max-width:550px;border-radius:8px;position:relative;box-shadow:0 4px 15px rgba(0,0,0,0.3);}
+.close-btn { position:absolute; right:20px; top:15px; font-size:24px; font-weight:bold; cursor:pointer; color:#aaa; }
+.close-btn:hover { color:#000; }
+
+/* BADGE */
+.badge{padding:4px 8px;border-radius:4px;font-size:12px;font-weight:bold;display:inline-block;}
+.status-active { background-color: #ffe0e0; color: #d9534f; }
+.status-ptp { background-color: #fff3cd; color: #856404; }
+.status-paid { background-color: #d4edda; color: #155724; }
+
+.media-link { display:inline-block; color:#3498db; text-decoration:none; font-weight:bold; background:#e8f4fd; padding:4px 8px; border-radius:4px; font-size:12px; }
+.media-link:hover { background:#3498db; color:#fff; }
+.contacts-box { max-height:60px; overflow-y:auto; font-size:12px; color:var(--secondary); background:#fff5f5; padding:5px; border-radius:4px; border:1px dashed #f5c6cb; white-space:pre-line; }
+.detail-row { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #eee; }
+.detail-row b { color:var(--dark); }
+</style>
+</head>
+
+<body>
+
+<div id="login-screen">
+<div class="login-box">
+<h2>TAPCREDIT HEAD OFFICE</h2>
+<input type="password" id="password" placeholder="Enter Admin Secret Key"><br><br>
+<button class="btn" onclick="login('admin')">Login As Admin</button>
+<div style="margin:10px 0; color:#888;">— OR —</div>
+<button class="btn pay-btn" onclick="login('agent')">Go to Agent Panel (View Only)</button>
+</div>
+</div>
+
+<div id="dashboard">
+<header>
+<h2>TAPCREDIT MANAGEMENT PANEL</h2>
+<div>
+    <span id="role-display" style="margin-right:15px; font-weight:bold;">Role: Guest</span>
+    <button class="logout-btn" onclick="logout()">Logout / Exit</button>
+</div>
+</header>
+
+<div class="container" id="main-container">
+
+<div class="card" id="form-card">
+<h3>Add Customer Data</h3>
+<form onsubmit="addCustomer(event)" id="customer-form">
+    <div class="form-group">
+        <label>Customer Full Name</label>
+        <input id="name" placeholder="Rahul Kumar" required>
+    </div>
+    <div class="form-group">
+        <label>Primary Phone</label>
+        <input id="phone" placeholder="98765XXXXX" required>
+    </div>
+    <div class="form-group">
+        <label>Loan App Name</label>
+        <input id="loan_app" placeholder="e.g., CashGain, SpeedLoan" required>
+    </div>
+    <div class="form-group">
+        <label>Loan Amount (INR)</label>
+        <input id="amount" type="number" placeholder="50000" required>
+    </div>
+    <div class="form-group">
+        <label>Due Date</label>
+        <input id="date" type="date" required>
+    </div>
+    <div class="form-group">
+        <label>Emergency Contact (Family/Ref)</label>
+        <input id="emergency" placeholder="Father: 998877XXXX" required>
+    </div>
+    <div class="form-group">
+        <label>PAN Card Number</label>
+        <input id="pan_num" placeholder="ABCDE1234F" required>
+    </div>
+    <div class="form-group">
+        <label>Account Status</label>
+        <select id="status">
+            <option value="Active">Active (Overdue)</option>
+            <option value="PTP">PTP (Promise to Pay)</option>
+            <option value="Paid">Paid / Closed</option>
+        </select>
+    </div>
+    <div class="form-group">
+        <label>Full Contact List Logs</label>
+        <textarea id="contact_list" rows="3" placeholder="Paste all customer contact numbers here..."></textarea>
+    </div>
+    <div class="form-group">
+        <label>Live Pic (Upload)</label>
+        <input type="file" id="live_pic" accept="image/*">
+    </div>
+    <div class="form-group">
+        <label>ID Card Pic (Upload)</label>
+        <input type="file" id="id_card_pic" accept="image/*">
+    </div>
+    <div class="form-group">
+        <label>PAN Card Document (Upload)</label>
+        <input type="file" id="pan_pic" accept="image/*">
+    </div>
+    <div class="form-group">
+        <label>Loan Details / Extra Notes</label>
+        <textarea id="loan_details" rows="2" placeholder="Repayment cycle history or notes..."></textarea>
+    </div>
+<button type="submit" class="btn">Save To System Memory</button>
+</form>
+</div>
+
+<div class="card">
+<h3>Active Recovery Database</h3>
+
+<div class="controls-row">
+    <input type="text" id="search-box" class="search-input" placeholder="Search by Name, Phone or PAN..." oninput="load()">
+    <select id="filter-status" class="filter-select" onchange="load()">
+        <option value="All">All Status</option>
+        <option value="Active">Active</option>
+        <option value="PTP">PTP</option>
+        <option value="Paid">Paid</option>
+    </select>
+</div>
+
+<div class="table-responsive">
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Phone</th>
+<th>Loan App</th>
+<th>Amount</th>
+<th>Status</th>
+<th>Profile Details</th>
+<th id="action-header">Action</th>
+</tr>
+</thead>
+<tbody id="tb"></tbody>
+</table>
+</div>
+</div>
+
+</div>
+</div>
+
+<div id="details" class="modal">
+<div class="modal-content">
+<span class="close-btn" onclick="closeModal()">&times;</span>
+<div id="detailBox"></div>
+</div>
+</div>
+
+<div id="pay-modal" class="modal">
+<div class="modal-content">
+<span class="close-btn" onclick="document.getElementById('pay-modal').style.display='none'">&times;</span>
+<h3>Generate Repayment Link</h3>
+<div class="form-group">
+    <label>Amount</label>
+    <input id="pay-amount" placeholder="Amount">
+</div>
+<div class="form-group">
+    <label>Current Rotated UPI ID</label>
+    <input id="pay-upi" placeholder="UPI ID auto" readonly style="background:#eee; font-weight:bold; color:var(--info);">
+</div>
+<button class="btn" onclick="generateLink()">Generate & Copy Intent URL</button>
+<br>
+<label style="font-weight:bold; font-size:12px; color:#555; display:block; margin-top:10px;">Final Gateway Link:</label>
+<textarea id="link-box" style="width:100%; margin-top:5px; box-sizing:border-box; border:1px solid #ccc; border-radius:4px;" rows="3" readonly></textarea>
+</div>
+</div>
+
+<script>
+const ADMIN_KEY="admin123";
+let role="agent";
+
+// Base64 Image Variables
+let livePicBase64 = "#";
+let idCardBase64 = "#";
+let panPicBase64 = "#";
+
+// File Event Listeners (Safe implementation)
+document.getElementById('live_pic').addEventListener('change', function(e){ convertFile(e.target.files[0], b => livePicBase64 = b); });
+document.getElementById('id_card_pic').addEventListener('change', function(e){ convertFile(e.target.files[0], b => idCardBase64 = b); });
+document.getElementById('pan_pic').addEventListener('change', function(e){ convertFile(e.target.files[0], b => panPicBase64 = b); });
+
+function convertFile(file, callback) {
+    if(file) {
+        const reader = new FileReader();
+        reader.onloadend = function() { callback(reader.result); }
+        reader.readAsDataURL(file);
+    }
+}
+
+/* 🔁 UPI ROTATION SYSTEM (Changes every 5 minutes) */
+const upiList=[
+"tapcredit@oksbi",
+"tapcredit@paytm",
+"tapcredit@ybl",
+"tapcredit@upi"
+];
+let upiIndex=0;
+
+setInterval(()=>{
+    upiIndex=(upiIndex+1)%upiList.length;
+    if(document.getElementById("pay-modal").style.display === "block"){
+        document.getElementById("pay-upi").value = getUPI();
+    }
+},300000); // 5 min
+
+function getUPI(){
+    return upiList[upiIndex];
+}
+
+/* LOGIN ACCESS */
+function login(r){
+    const passwordInput = document.getElementById("password").value;
+    const formCard = document.getElementById("form-card");
+    const mainContainer = document.getElementById("main-container");
+
+    if(r==="admin"){
+        if(passwordInput!==ADMIN_KEY){
+            alert("Wrong Admin Key!"); return;
+        }
+        role="admin";
+        document.getElementById("role-display").innerText = "Role: Head Office (Admin)";
+        formCard.style.display = "block";
+        mainContainer.classList.remove("full-width");
+    } else {
+        role="agent";
+        document.getElementById("role-display").innerText = "Role: Recovery Agent";
+        formCard.style.display = "none";
+        mainContainer.classList.add("full-width");
+    }
+
+    document.getElementById("login-screen").style.display="none";
+    document.getElementById("dashboard").style.display="block";
+    load();
+}
+
+function logout() {
+    document.getElementById("password").value = "";
+    document.getElementById("login-screen").style.display="flex";
+    document.getElementById("dashboard").style.display="none";
+}
+
+/* ADD CUSTOMER (FULLY BUG-FREE NOW) */
+function addCustomer(e){
+    e.preventDefault();
+
+    try {
+        const newCustomer = {
+            id: Date.now(),
+            name: document.getElementById("name").value,
+            phone: document.getElementById("phone").value,
+            loan_app: document.getElementById("loan_app").value,
+            amount: document.getElementById("amount").value,
+            date: document.getElementById("date").value,
+            emergency: document.getElementById("emergency").value || 'None',
+            pan_num: document.getElementById("pan_num").value,
+            status: document.getElementById("status").value,
+            contact_list: document.getElementById("contact_list").value || 'No contacts logged',
+            live_pic: livePicBase64,
+            id_card_pic: idCardBase64,
+            pan_pic: panPicBase64,
+            loan_details: document.getElementById("loan_details").value || 'None'
+        };
+
+        let arr = JSON.parse(localStorage.getItem("data") || "[]");
+        arr.push(newCustomer);
+        localStorage.setItem("data", JSON.stringify(arr));
+        
+        // Reset Form & File Memory
+        document.getElementById("customer-form").reset();
+        livePicBase64 = "#"; idCardBase64 = "#"; panPicBase64 = "#";
+        
+        load();
+        alert("Customer data successfully saved!");
+    } catch (err) {
+        alert("Error saving data: " + err.message);
+    }
+}
+
+/* DELETE CUSTOMER */
+function deleteCustomer(id) {
+    if(confirm("Are you sure you want to permanently delete this customer profile?")) {
+        let arr=JSON.parse(localStorage.getItem("data")||"[]");
+        arr = arr.filter(c => c.id !== id);
+        localStorage.setItem("data", JSON.stringify(arr));
+        load();
+    }
+}
+
+/* LOAD DATABASE ENGINE */
+function load(){
+    let arr = [];
+    try {
+        arr = JSON.parse(localStorage.getItem("data") || "[]");
+    } catch(e) {
+        arr = [];
+    }
+    
+    let search = document.getElementById("search-box").value.toLowerCase();
+    let filter = document.getElementById("filter-status").value;
+    let html="";
+
+    // Action Header hidden control
+    const actionHeader = document.getElementById('action-header');
+    if (actionHeader) {
+        actionHeader.style.display = (role === 'admin') ? 'table-cell' : 'none';
+    }
+
+    // Filter Logic
+    let filteredData = arr.filter(c => {
+        if(!c.name || !c.phone) return false;
+        let matchesSearch = c.name.toLowerCase().includes(search) || 
+                            c.phone.includes(search) || 
+                            (c.pan_num && c.pan_num.toLowerCase().includes(search));
+        let matchesFilter = (filter === "All") || (c.status === filter);
+        return matchesSearch && matchesFilter;
+    });
+
+    if(filteredData.length === 0) {
+        let colSpanSize = (role === 'admin') ? 7 : 6;
+        document.getElementById("tb").innerHTML = `<tr><td colspan="${colSpanSize}" style="text-align:center; color:#999; padding:20px;">No records found.</td></tr>`;
+        return;
+    }
+
+    filteredData.forEach(c => {
+        let statusClass = "status-active";
+        if(c.status === "PTP") statusClass = "status-ptp";
+        if(c.status === "Paid") statusClass = "status-paid";
+
+        let amt = parseInt(c.amount) ? parseInt(c.amount).toLocaleString('en-IN') : c.amount;
+
+        html+=`
+        <tr>
+        <td><strong>${c.name}</strong></td>
+        <td><a href="tel:${c.phone}" style="text-decoration:none; color:var(--dark); font-weight:bold;">📞 ${c.phone}</a></td>
+        <td><span style="color:var(--info); font-weight:bold;">${c.loan_app || 'N/A'}</span></td>
+        <td><strong style="color:var(--secondary)">₹${amt}</strong></td>
+        <td><span class="badge ${statusClass}">${c.status || 'Active'}</span></td>
+        <td><button class="view-btn" onclick="view(${c.id})">View Profile 📂</button></td>`;
+        
+        if(role === "admin") {
+            html += `<td><button class="delete-btn" onclick="deleteCustomer(${c.id})">Delete</button></td>`;
+        }
+        
+        html += `</tr>`;
+    });
+
+    document.getElementById("tb").innerHTML = html;
+}
+
+/* VIEW PROFILE DETAILS POPUP */
+function view(id){
+    let arr=JSON.parse(localStorage.getItem("data")||"[]");
+    let c=arr.find(x=>x.id===id);
+
+    if(!c) return;
+
+    let statusBadge = `<span class="badge status-active">Active (Overdue)</span>`;
+    if(c.status === 'PTP') statusBadge = `<span class="badge status-ptp">PTP (Promise To Pay)</span>`;
+    if(c.status === 'Paid') statusBadge = `<span class="badge status-paid">Paid / Closed</span>`;
+
+    const livePicHtml = (c.live_pic && c.live_pic !== '#') ? `<a href="${c.live_pic}" target="_blank" class="media-link">View Live Pic 👁️</a>` : '<span style="color:#aaa;">No Upload</span>';
+    const idCardHtml = (c.id_card_pic && c.id_card_pic !== '#') ? `<a href="${c.id_card_pic}" target="_blank" class="media-link" style="background:#e8f8f5; color:#1e8449;">View ID Card 🪪</a>` : '<span style="color:#aaa;">No Upload</span>';
+    const panPicHtml = (c.pan_pic && c.pan_pic !== '#') ? `<a href="${c.pan_pic}" target="_blank" class="media-link" style="background:#fff3cd; color:#856404;">View PAN Copy 📄</a>` : '<span style="color:#aaa;">No Upload</span>';
+
+    let amt = parseInt(c.amount) ? parseInt(c.amount).toLocaleString('en-IN') : c.amount;
+
+    document.getElementById("detailBox").innerHTML=`
+    <h3 style="margin-top:0; color:var(--primary); border-bottom:2px solid #eee; padding-bottom:8px;">Customer Dossier: ${c.name}</h3>
+    
+    <div class="detail-row"><b>Account Status:</b> ${statusBadge}</div>
+    <div class="detail-row"><b>Loan Application:</b> <span style="color:var(--info); font-weight:bold;">${c.loan_app || 'N/A'}</span></div>
+    <div class="detail-row"><b>Loan Balance:</b> <strong style="color:var(--secondary)">₹${amt}</strong></div>
+    <div class="detail-row"><b>Target Due Date:</b> <span>${c.date}</span></div>
+    <div class="detail-row"><b>Primary Number:</b> <a href="tel:${c.phone}">📞 ${c.phone}</a></div>
+    <div class="detail-row"><b>Emergency Contact:</b> <span style="color:var(--success); font-weight:bold;">${c.emergency}</span></div>
+    <div class="detail-row"><b>PAN Number:</b> <code>${c.pan_num}</code></div>
+    
+    <div style="margin-top:10px;">
+        <label style="font-weight:bold; font-size:13px; color:#555;">Document Files:</label>
+        <div style="margin-top:5px; display:flex; gap:5px; flex-wrap:wrap;">
+            ${livePicHtml} ${idCardHtml} ${panPicHtml}
+        </div>
+    </div>
+
+    <div style="margin-top:12px;">
+        <label style="font-weight:bold; font-size:13px; color:#555;">Scraped Contact List Logs:</label>
+        <div class="contacts-box">${c.contact_list}</div>
+    </div>
+
+    <div style="margin-top:12px; background:#f8f9fa; padding:8px; border-radius:4px; border-left:4px solid var(--primary);">
+        <label style="font-weight:bold; font-size:13px; color:#333; display:block;">Loan History Details:</label>
+        <span style="font-size:13px; color:#666;">${c.loan_details}</span>
+    </div>
+
+    <br>
+    <button class="btn pay-btn" onclick="closeModal(); openPay('${c.amount}')">Proceed to Repayment Link ⚡</button>
+    `;
+
+    document.getElementById("details").style.display="block";
+}
+
+function closeModal(){
+    document.getElementById("details").style.display="none";
+}
+
+/* PAYMENT GATEWAY MODAL MECHANISM */
+function openPay(amount){
+    document.getElementById("pay-amount").value=amount;
+    document.getElementById("pay-upi").value=getUPI();
+    document.getElementById("link-box").value="";
+    document.getElementById("pay-modal").style.display="block";
+}
+
+/* GENERATE INTENT URL LINK */
+function generateLink(){
+    let amount=document.getElementById("pay-amount").value;
+    let upi=document.getElementById("pay-upi").value;
+
+    let link=`upi://pay?pa=${upi}&am=${amount}&cu=INR&tn=TAPCREDIT_REPAY`;
+
+    document.getElementById("link-box").value=link;
+
+    navigator.clipboard.writeText(link).then(() => {
+        alert("Repayment gateway link generated and auto-copied to clipboard!");
+    }).catch(err => {
+        document.getElementById("link-box").select();
+        document.execCommand('copy');
+        alert("Link generated! Kindly copy manually from the text box.");
+    });
+}
+
+// Window click to close modals smoothly
+window.onclick = function(event) {
+    let detailsModal = document.getElementById('details');
+    let payModal = document.getElementById('pay-modal');
+    if (event.target == detailsModal) detailsModal.style.display = "none";
+    if (event.target == payModal) payModal.style.display = "none";
+}
+</script>
+
+</body>
+</html>
